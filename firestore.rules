@@ -1,0 +1,292 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connectivity Test Doc (Non-sensitive single get)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidDateKey(k) {
+      return k is string && k.size() == 10 && k.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrappedCoach() {
+      return isVerified() && request.auth.token.email == 'salwasaid1988@gmail.com';
+    }
+    function isCoach() {
+      return isBootstrappedCoach() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isClientDocOwner(clientId) {
+      return isVerified() && (
+        clientId == request.auth.uid ||
+        get(/databases/$(database)/documents/clients/$(clientId)).data.ownerUid == request.auth.uid
+      );
+    }
+    function parentClientExists(clientId) {
+      return existsAfter(/databases/$(database)/documents/clients/$(clientId));
+    }
+
+    // Validation Blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClientProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'coachUid', 'displayName', 'programTitle', 'programSubtitle',
+          'status', 'streakDays', 'checkInDay', 'waterTargetLiters', 'stepsTarget',
+          'caloriesTarget', 'coachNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'coachUid', 'displayName', 'programTitle', 'programTitleAr',
+          'programSubtitle', 'programSubtitleAr', 'status', 'streakDays', 'checkInDay',
+          'waterTargetLiters', 'stepsTarget', 'caloriesTarget', 'coachNote', 'coachNoteAr',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        isValidId(data.coachUid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.programTitle is string && data.programTitle.size() >= 1 && data.programTitle.size() <= 100 &&
+        (!data.keys().hasAny(['programTitleAr']) || (data.programTitleAr is string && data.programTitleAr.size() <= 100)) &&
+        data.programSubtitle is string && data.programSubtitle.size() >= 1 && data.programSubtitle.size() <= 100 &&
+        (!data.keys().hasAny(['programSubtitleAr']) || (data.programSubtitleAr is string && data.programSubtitleAr.size() <= 100)) &&
+        data.status in ['active', 'paused', 'onboarding'] &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 5000 &&
+        data.checkInDay is string && data.checkInDay.size() >= 1 && data.checkInDay.size() <= 20 &&
+        data.waterTargetLiters is number && data.waterTargetLiters > 0 && data.waterTargetLiters <= 15 &&
+        data.stepsTarget is number && data.stepsTarget >= 500 && data.stepsTarget <= 100000 &&
+        data.caloriesTarget is number && data.caloriesTarget >= 800 && data.caloriesTarget <= 10000 &&
+        data.coachNote is string && data.coachNote.size() <= 500 &&
+        (!data.keys().hasAny(['coachNoteAr']) || (data.coachNoteAr is string && data.coachNoteAr.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['email', 'startingWeightKg', 'currentWeightKg', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'phone', 'startingWeightKg', 'currentWeightKg', 'goalSummary', 'updatedAt']) &&
+        data.email is string && data.email.size() <= 120 &&
+        (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.startingWeightKg is number && data.startingWeightKg >= 20 && data.startingWeightKg <= 400 &&
+        data.currentWeightKg is number && data.currentWeightKg >= 20 && data.currentWeightKg <= 400 &&
+        (!data.keys().hasAny(['goalSummary']) || (data.goalSummary is string && data.goalSummary.size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyLog(data) {
+      return data.keys().hasAll(['dateKey', 'waterLiters', 'steps', 'calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'updatedAt']) &&
+        data.keys().hasOnly(['dateKey', 'waterLiters', 'steps', 'calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'updatedAt']) &&
+        isValidDateKey(data.dateKey) &&
+        data.waterLiters is number && data.waterLiters >= 0 && data.waterLiters <= 20 &&
+        data.steps is number && data.steps >= 0 && data.steps <= 200000 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 20000 &&
+        data.proteinGrams is number && data.proteinGrams >= 0 && data.proteinGrams <= 1000 &&
+        data.carbsGrams is number && data.carbsGrams >= 0 && data.carbsGrams <= 2000 &&
+        data.fatGrams is number && data.fatGrams >= 0 && data.fatGrams <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExercise(data) {
+      return data.keys().hasAll(['order', 'workoutTitle', 'name', 'tempo', 'restSeconds', 'coachNote', 'sets', 'updatedAt']) &&
+        data.keys().hasOnly(['order', 'workoutTitle', 'name', 'nameAr', 'tempo', 'restSeconds', 'coachNote', 'coachNoteAr', 'videoUrl', 'formVideoNote', 'sets', 'updatedAt']) &&
+        data.order is number && data.order >= 1 && data.order <= 30 &&
+        data.workoutTitle is string && data.workoutTitle.size() >= 1 && data.workoutTitle.size() <= 100 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!data.keys().hasAny(['nameAr']) || (data.nameAr is string && data.nameAr.size() <= 100)) &&
+        data.tempo is string && data.tempo.size() >= 1 && data.tempo.size() <= 20 &&
+        data.restSeconds is number && data.restSeconds >= 10 && data.restSeconds <= 600 &&
+        data.coachNote is string && data.coachNote.size() <= 400 &&
+        (!data.keys().hasAny(['coachNoteAr']) || (data.coachNoteAr is string && data.coachNoteAr.size() <= 400)) &&
+        (!data.keys().hasAny(['videoUrl']) || (data.videoUrl is string && data.videoUrl.size() <= 500)) &&
+        (!data.keys().hasAny(['formVideoNote']) || (data.formVideoNote is string && data.formVideoNote.size() <= 200)) &&
+        data.sets is list && data.sets.size() >= 1 && data.sets.size() <= 12 && data.sets[0] is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMeal(data) {
+      return data.keys().hasAll(['dateKey', 'mealType', 'name', 'calories', 'protein', 'carbs', 'fat', 'createdAt']) &&
+        data.keys().hasOnly(['dateKey', 'mealType', 'name', 'calories', 'protein', 'carbs', 'fat', 'createdAt']) &&
+        isValidDateKey(data.dateKey) &&
+        data.mealType in ['breakfast', 'lunch', 'dinner', 'snack'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 5000 &&
+        data.protein is number && data.protein >= 0 && data.protein <= 500 &&
+        data.carbs is number && data.carbs >= 0 && data.carbs <= 500 &&
+        data.fat is number && data.fat >= 0 && data.fat <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCheckin(data) {
+      return data.keys().hasAll(['weekLabel', 'weightKg', 'waistCm', 'notes', 'createdAt']) &&
+        data.keys().hasOnly(['weekLabel', 'weightKg', 'waistCm', 'notes', 'weightDeltaKg', 'durationWeeks', 'createdAt']) &&
+        data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 60 &&
+        data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 400 &&
+        data.waistCm is number && data.waistCm >= 30 && data.waistCm <= 250 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        (!data.keys().hasAny(['weightDeltaKg']) || (data.weightDeltaKg is number && data.weightDeltaKg >= -150 && data.weightDeltaKg <= 150)) &&
+        (!data.keys().hasAny(['durationWeeks']) || (data.durationWeeks is number && data.durationWeeks >= 1 && data.durationWeeks <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderRole', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['senderUid', 'senderRole', 'senderName', 'text', 'createdAt']) &&
+        isValidId(data.senderUid) &&
+        data.senderUid == request.auth.uid &&
+        data.senderRole in ['client', 'coach'] &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    // Admins collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isCoach() || (isVerified() && uid == request.auth.uid));
+      allow list: if isBootstrappedCoach();
+      allow create: if isValidId(uid) && isCoach() && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isCoach() && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isCoach();
+    }
+
+    // Clients collection
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && (
+        isCoach() || (isVerified() && (clientId == request.auth.uid || existing().ownerUid == request.auth.uid))
+      );
+      allow list: if isBootstrappedCoach() || (isVerified() && (existing().ownerUid == request.auth.uid || existing().coachUid == request.auth.uid));
+
+      allow create: if isValidId(clientId) && isVerified() && isValidClientProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isCoach() ||
+          (clientId == request.auth.uid && incoming().ownerUid == request.auth.uid && incoming().status == 'onboarding')
+        );
+
+      allow update: if isValidId(clientId) && isVerified() && isValidClientProfile(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isCoach() ||
+          (
+            (clientId == request.auth.uid || existing().ownerUid == request.auth.uid) &&
+            incoming().ownerUid == existing().ownerUid &&
+            incoming().coachUid == existing().coachUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'streakDays', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(clientId) && isCoach();
+
+      // PII Isolated Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(clientId) && docId == 'info' && (isCoach() || isClientDocOwner(clientId));
+        allow create: if isValidId(clientId) && docId == 'info' && parentClientExists(clientId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidPrivateInfo(incoming()) && incoming().updatedAt == request.time;
+        allow update: if isValidId(clientId) && docId == 'info' &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidPrivateInfo(incoming()) && incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'startingWeightKg', 'currentWeightKg', 'goalSummary', 'updatedAt']);
+        allow delete: if isValidId(clientId) && docId == 'info' && isCoach();
+      }
+
+      // Daily Logs
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(clientId) && isValidDateKey(dateKey) && (isCoach() || isClientDocOwner(clientId));
+        allow list: if isValidId(clientId) && (isBootstrappedCoach() || (isVerified() && clientId == request.auth.uid));
+        allow create: if isValidId(clientId) && isValidDateKey(dateKey) && parentClientExists(clientId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidDailyLog(incoming()) && incoming().dateKey == dateKey && incoming().updatedAt == request.time;
+        allow update: if isValidId(clientId) && isValidDateKey(dateKey) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidDailyLog(incoming()) && incoming().dateKey == existing().dateKey && incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['waterLiters', 'steps', 'calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'updatedAt']);
+        allow delete: if isValidId(clientId) && isValidDateKey(dateKey) && isCoach();
+      }
+
+      // Exercises
+      match /exercises/{exerciseId} {
+        allow get: if isValidId(clientId) && isValidId(exerciseId) && (isCoach() || isClientDocOwner(clientId));
+        allow list: if isValidId(clientId) && (isBootstrappedCoach() || (isVerified() && clientId == request.auth.uid));
+        allow create: if isValidId(clientId) && isValidId(exerciseId) && parentClientExists(clientId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidExercise(incoming()) && incoming().updatedAt == request.time;
+        allow update: if isValidId(clientId) && isValidId(exerciseId) &&
+          isValidExercise(incoming()) && incoming().updatedAt == request.time &&
+          (
+            isCoach() ||
+            (
+              isClientDocOwner(clientId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['sets', 'formVideoNote', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(clientId) && isValidId(exerciseId) && isCoach();
+      }
+
+      // Meals
+      match /meals/{mealId} {
+        allow get: if isValidId(clientId) && isValidId(mealId) && (isCoach() || isClientDocOwner(clientId));
+        allow list: if isValidId(clientId) && (isBootstrappedCoach() || (isVerified() && clientId == request.auth.uid));
+        allow create: if isValidId(clientId) && isValidId(mealId) && parentClientExists(clientId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidMeal(incoming()) && incoming().createdAt == request.time;
+        allow update: if isValidId(clientId) && isValidId(mealId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidMeal(incoming()) && incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['mealType', 'name', 'calories', 'protein', 'carbs', 'fat']);
+        allow delete: if isValidId(clientId) && isValidId(mealId) && (isCoach() || isClientDocOwner(clientId));
+      }
+
+      // Checkins
+      match /checkins/{checkinId} {
+        allow get: if isValidId(clientId) && isValidId(checkinId) && (isCoach() || isClientDocOwner(clientId));
+        allow list: if isValidId(clientId) && (isBootstrappedCoach() || (isVerified() && clientId == request.auth.uid));
+        allow create: if isValidId(clientId) && isValidId(checkinId) && parentClientExists(clientId) &&
+          (isCoach() || isClientDocOwner(clientId)) &&
+          isValidCheckin(incoming()) && incoming().createdAt == request.time;
+        allow update: if isValidId(clientId) && isValidId(checkinId) && isCoach() &&
+          isValidCheckin(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(clientId) && isValidId(checkinId) && isCoach();
+      }
+
+      // Messages
+      match /messages/{messageId} {
+        allow get: if isValidId(clientId) && isValidId(messageId) && (isCoach() || isClientDocOwner(clientId));
+        allow list: if isValidId(clientId) && (isBootstrappedCoach() || (isVerified() && clientId == request.auth.uid));
+        allow create: if isValidId(clientId) && isValidId(messageId) && parentClientExists(clientId) &&
+          isValidMessage(incoming()) && incoming().createdAt == request.time &&
+          (
+            (isCoach() && incoming().senderRole == 'coach') ||
+            (isClientDocOwner(clientId) && incoming().senderRole == 'client')
+          );
+        allow update: if false;
+        allow delete: if isValidId(clientId) && isValidId(messageId) && isCoach();
+      }
+    }
+  }
+}

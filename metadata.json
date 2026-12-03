@@ -1,0 +1,6 @@
+{
+  "name": "TOQA Online Coach",
+  "description": "Bilingual (English / Arabic RTL) responsive fitness coaching platform with client workouts, nutrition tracking, progress check-ins, coach chat, and client management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted coach/admin account record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "ClientProfile": {
+      "title": "ClientProfile",
+      "description": "Fitness coaching client profile and daily targets (non-PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "coachUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "programTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "programTitleAr": { "type": "string", "maxLength": 100 },
+        "programSubtitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "programSubtitleAr": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "paused", "onboarding"] },
+        "streakDays": { "type": "number" },
+        "checkInDay": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "waterTargetLiters": { "type": "number" },
+        "stepsTarget": { "type": "number" },
+        "caloriesTarget": { "type": "number" },
+        "coachNote": { "type": "string", "maxLength": 500 },
+        "coachNoteAr": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "coachUid",
+        "displayName",
+        "programTitle",
+        "programSubtitle",
+        "status",
+        "streakDays",
+        "checkInDay",
+        "waterTargetLiters",
+        "stepsTarget",
+        "caloriesTarget",
+        "coachNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientPrivateInfo": {
+      "title": "ClientPrivateInfo",
+      "description": "Isolated PII and body metrics for a coaching client.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "startingWeightKg": { "type": "number" },
+        "currentWeightKg": { "type": "number" },
+        "goalSummary": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "startingWeightKg", "currentWeightKg", "updatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily water, steps, and calorie/macro summary for a client.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "waterLiters": { "type": "number" },
+        "steps": { "type": "number" },
+        "calories": { "type": "number" },
+        "proteinGrams": { "type": "number" },
+        "carbsGrams": { "type": "number" },
+        "fatGrams": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "waterLiters", "steps", "calories", "proteinGrams", "carbsGrams", "fatGrams", "updatedAt"]
+    },
+    "ExerciseItem": {
+      "title": "ExerciseItem",
+      "description": "Assigned workout exercise with sets, tempo, rest timer, and coach notes.",
+      "type": "object",
+      "properties": {
+        "order": { "type": "number" },
+        "workoutTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nameAr": { "type": "string", "maxLength": 100 },
+        "tempo": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "restSeconds": { "type": "number" },
+        "coachNote": { "type": "string", "maxLength": 400 },
+        "coachNoteAr": { "type": "string", "maxLength": 400 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "formVideoNote": { "type": "string", "maxLength": 200 },
+        "sets": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order", "workoutTitle", "name", "tempo", "restSeconds", "coachNote", "sets", "updatedAt"]
+    },
+    "MealEntry": {
+      "title": "MealEntry",
+      "description": "Logged food/meal entry for nutrition tracking.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "mealType": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "mealType", "name", "calories", "protein", "carbs", "fat", "createdAt"]
+    },
+    "ProgressCheckin": {
+      "title": "ProgressCheckin",
+      "description": "Weekly check-in and transformation milestone.",
+      "type": "object",
+      "properties": {
+        "weekLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "weightKg": { "type": "number" },
+        "waistCm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "weightDeltaKg": { "type": "number" },
+        "durationWeeks": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["weekLabel", "weightKg", "waistCm", "notes", "createdAt"]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Direct message between client and coach.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderRole": { "type": "string", "enum": ["client", "coach"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderRole", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin/coach authorization registry."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientProfile" },
+      "description": "Coaching client workspace profiles and program targets."
+    },
+    "/clients/{clientId}/private/info": {
+      "schema": { "$ref": "#/entities/ClientPrivateInfo" },
+      "description": "Isolated PII and body measurements for a client."
+    },
+    "/clients/{clientId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily hydration, step count, and macro totals."
+    },
+    "/clients/{clientId}/exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/ExerciseItem" },
+      "description": "Assigned workout exercises and set logs."
+    },
+    "/clients/{clientId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealEntry" },
+      "description": "Logged meals and macro breakdown."
+    },
+    "/clients/{clientId}/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/ProgressCheckin" },
+      "description": "Weekly check-ins and transformation measurements."
+    },
+    "/clients/{clientId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "Client-coach conversation messages."
+    }
+  }
+}
